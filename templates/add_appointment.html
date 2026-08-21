@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}Book Appointment - Hospital Management System{% endblock %}
+
+{% block content %}
+<div class="form-page">
+    <div class="form-container">
+        <h1>Book New Appointment</h1>
+
+        <div id="errorBox" class="error-message" style="display:none;"></div>
+
+        <form id="appointmentForm">
+            <div class="form-group">
+                <label>Select Patient:</label>
+                <select id="patientSelect" required>
+                    <option value="">Loading patients...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Select Doctor:</label>
+                <select id="doctorSelect" required>
+                    <option value="">Loading doctors...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Appointment Date:</label>
+                <input type="date" id="appointmentDate" required>
+            </div>
+            <div class="form-group">
+                <label>Appointment Time:</label>
+                <input type="time" id="appointmentTime" required>
+            </div>
+            <div class="form-group">
+                <label>Reason:</label>
+                <input type="text" id="reason" placeholder="General consultation">
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Book Appointment</button>
+                <a href="{{ url_for('appointments') }}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+
+        <div id="messageBox" class="message-box"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.onload = function() {
+        loadPatients();
+        loadDoctors();
+        const today = new Date().toISOString().split('T')[0];
+        const dateInput = document.getElementById('appointmentDate');
+        dateInput.setAttribute('min', today);
+        dateInput.value = today;
+    };
+
+    function loadPatients() {
+        const sel = document.getElementById('patientSelect');
+        fetch('/get_patient_dropdown')
+            .then(r => r.json())
+            .then(res => {
+                if (res.success && res.data.length) {
+                    sel.innerHTML = '<option value="">-- Select Patient --</option>' +
+                        res.data.map(p => `<option value="${p.patient_id}">${p.name} (ID: ${p.patient_id})</option>`).join('');
+                } else {
+                    sel.innerHTML = '<option value="">No patients available</option>';
+                    showError('No patients found. Add patients first.');
+                }
+            })
+            .catch(e => { sel.innerHTML = '<option value="">Error</option>'; showError('Failed to load patients: ' + e.message); });
+    }
+
+    function loadDoctors() {
+        const sel = document.getElementById('doctorSelect');
+        fetch('/get_doctor_dropdown')
+            .then(r => r.json())
+            .then(res => {
+                if (res.success && res.data.length) {
+                    sel.innerHTML = '<option value="">-- Select Doctor --</option>' +
+                        res.data.map(d => `<option value="${d.doctor_id}">${d.name} - ${d.specialization}</option>`).join('');
+                } else {
+                    sel.innerHTML = '<option value="">No doctors available</option>';
+                    showError('No doctors found. Add doctors first.');
+                }
+            })
+            .catch(e => { sel.innerHTML = '<option value="">Error</option>'; showError('Failed to load doctors: ' + e.message); });
+    }
+
+    document.getElementById('appointmentForm').onsubmit = function(e) {
+        e.preventDefault();
+        const payload = {
+            patient_id: parseInt(document.getElementById('patientSelect').value),
+            doctor_id: parseInt(document.getElementById('doctorSelect').value),
+            date: document.getElementById('appointmentDate').value,
+            time: document.getElementById('appointmentTime').value,
+            reason: document.getElementById('reason').value
+        };
+        if (!payload.patient_id || !payload.doctor_id || !payload.date || !payload.time) {
+            showMessage('Please fill all required fields', 'error');
+            return;
+        }
+        fetch('/add_appointment', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                showMessage('Appointment booked!', 'success');
+                setTimeout(() => window.location.href = '/appointments', 1500);
+            } else {
+                showMessage(res.error, 'error');
+            }
+        })
+        .catch(e => showMessage('Error: ' + e.message, 'error'));
+    };
+
+    function showError(msg) {
+        const box = document.getElementById('errorBox');
+        box.textContent = msg;
+        box.style.display = 'block';
+    }
+
+    function showMessage(msg, type) {
+        const box = document.getElementById('messageBox');
+        box.textContent = msg;
+        box.className = 'message-box ' + type;
+        box.style.display = 'block';
+        setTimeout(() => box.style.display = 'none', 3500);
+    }
+</script>
+{% endblock %}

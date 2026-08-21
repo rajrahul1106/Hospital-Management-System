@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Hospital Management System{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+    <div class="dashboard-header">
+        <h1>Welcome, {{ username }}!</h1>
+        <p>Role: <strong>{{ role|capitalize }}</strong></p>
+    </div>
+
+    {% if role == 'admin' %}
+    <div class="dashboard-content">
+        <h2>Admin Dashboard</h2>
+        <div class="dashboard-grid">
+            <div class="dashboard-card">
+                <div class="card-icon">👨‍⚕️</div>
+                <h3>Manage Doctors</h3>
+                <p>Add, edit, and remove doctor profiles</p>
+                <a href="{{ url_for('doctors') }}" class="btn btn-primary">View Doctors</a>
+            </div>
+            <div class="dashboard-card">
+                <div class="card-icon">🏥</div>
+                <h3>Manage Patients</h3>
+                <p>Access and manage patient records</p>
+                <a href="{{ url_for('patients') }}" class="btn btn-primary">View Patients</a>
+            </div>
+            <div class="dashboard-card">
+                <div class="card-icon">💰</div>
+                <h3>Billing</h3>
+                <p>Track bills and payment status</p>
+                <a href="{{ url_for('billing') }}" class="btn btn-primary">Open Billing</a>
+            </div>
+            <div class="dashboard-card">
+                <div class="card-icon">📊</div>
+                <h3>Revenue Report</h3>
+                <p>Per-doctor revenue from the database</p>
+                <button class="btn btn-primary" onclick="loadRevenue()">Run Report</button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if role == 'doctor' %}
+    <div class="dashboard-content">
+        <h2>Doctor Dashboard</h2>
+        <div class="dashboard-grid">
+            <div class="dashboard-card">
+                <div class="card-icon">📅</div>
+                <h3>My Appointments</h3>
+                <p>View your scheduled appointments</p>
+                <a href="{{ url_for('appointments') }}" class="btn btn-primary">View Schedule</a>
+            </div>
+            <div class="dashboard-card">
+                <div class="card-icon">📋</div>
+                <h3>Patient Records</h3>
+                <p>Access patient records</p>
+                <a href="{{ url_for('patients') }}" class="btn btn-primary">View Patients</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if role == 'receptionist' %}
+    <div class="dashboard-content">
+        <h2>Receptionist Dashboard</h2>
+        <div class="dashboard-grid">
+            <div class="dashboard-card">
+                <div class="card-icon">➕</div>
+                <h3>Register Patient</h3>
+                <p>Add a new patient</p>
+                <a href="{{ url_for('patients') }}" class="btn btn-primary">Register Patient</a>
+            </div>
+            <div class="dashboard-card">
+                <div class="card-icon">📅</div>
+                <h3>Book Appointment</h3>
+                <p>Schedule appointments for patients</p>
+                <a href="{{ url_for('add_appointment_page') }}" class="btn btn-primary">Book Appointment</a>
+            </div>
+            <div class="dashboard-card">
+                <div class="card-icon">💰</div>
+                <h3>Billing</h3>
+                <p>Update payment status</p>
+                <a href="{{ url_for('billing') }}" class="btn btn-primary">Open Billing</a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="dashboard-quick-stats">
+        <h3>Quick Statistics</h3>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number" id="totalPatients">-</div>
+                <div class="stat-label">Total Patients</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="totalDoctors">-</div>
+                <div class="stat-label">Total Doctors</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="todayAppointments">-</div>
+                <div class="stat-label">Today's Appointments</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="revenueCollected">-</div>
+                <div class="stat-label">Revenue Collected</div>
+            </div>
+        </div>
+    </div>
+
+    {% if role == 'admin' %}
+    <div class="analytics-section">
+        <h3>Analytics</h3>
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h4>Monthly Revenue</h4>
+                <canvas id="revenueChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>Appointments by Status</h4>
+                <canvas id="statusChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>Patients by Gender</h4>
+                <canvas id="genderChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>Doctor Appointment Load</h4>
+                <canvas id="utilChart"></canvas>
+            </div>
+        </div>
+
+        <div class="analytics-tables">
+            <div class="mini-panel">
+                <h4>Top Outstanding Balances</h4>
+                <table class="data-table">
+                    <thead><tr><th>Patient</th><th>Outstanding</th></tr></thead>
+                    <tbody id="outstandingBody"><tr><td colspan="2">Loading...</td></tr></tbody>
+                </table>
+            </div>
+            <div class="mini-panel">
+                <h4>Recent Activity (Audit Trail)</h4>
+                <table class="data-table">
+                    <thead><tr><th>When</th><th>Table</th><th>Action</th><th>Detail</th></tr></thead>
+                    <tbody id="auditBody"><tr><td colspan="4">Loading...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="report-panel" id="revenuePanel" style="display:none;">
+        <h3>Revenue by Doctor</h3>
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Doctor</th>
+                        <th>Bills</th>
+                        <th>Total Billed</th>
+                        <th>Collected</th>
+                    </tr>
+                </thead>
+                <tbody id="revenueBody"></tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if role == 'admin' %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% endif %}
+<script>
+    const IS_ADMIN = {{ 'true' if role == 'admin' else 'false' }};
+    window.onload = function () {
+        loadStats();
+        if (IS_ADMIN) loadAnalytics();
+    };
+
+    function loadStats() {
+        fetch('/get_statistics')
+            .then(r => r.json())
+            .then(res => {
+                if (!res.success) return;
+                const s = res.data;
+                document.getElementById('totalPatients').textContent = s.total_patients;
+                document.getElementById('totalDoctors').textContent = s.total_doctors;
+                document.getElementById('todayAppointments').textContent = s.today_appointments;
+                document.getElementById('revenueCollected').textContent =
+                    '₹' + s.revenue_collected.toLocaleString('en-IN');
+            });
+    }
+
+    function loadRevenue() {
+        const panel = document.getElementById('revenuePanel');
+        fetch('/get_revenue_report')
+            .then(r => r.json())
+            .then(res => {
+                if (!res.success) { alert(res.error); return; }
+                const body = document.getElementById('revenueBody');
+                body.innerHTML = res.data.map(d => `
+                    <tr>
+                        <td>${d.doctor_name}</td>
+                        <td>${d.total_bills}</td>
+                        <td class="amount">₹${d.total_billed.toLocaleString('en-IN')}</td>
+                        <td class="amount">₹${d.collected.toLocaleString('en-IN')}</td>
+                    </tr>`).join('');
+                panel.style.display = 'block';
+            });
+    }
+
+    const PALETTE = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2'];
+
+    function loadAnalytics() {
+        fetch('/get_analytics')
+            .then(r => r.json())
+            .then(res => {
+                if (!res.success) return;
+                const d = res.data;
+                renderRevenueChart(d.monthly_revenue);
+                renderStatusChart(d.appointments_by_status);
+                renderGenderChart(d.patients_by_gender);
+                renderUtilChart(d.doctor_utilization);
+                renderOutstanding(d.top_outstanding);
+                renderAudit(d.recent_audit);
+            });
+    }
+
+    function renderRevenueChart(rows) {
+        new Chart(document.getElementById('revenueChart'), {
+            type: 'bar',
+            data: {
+                labels: rows.map(r => r.month),
+                datasets: [
+                    { label: 'Billed', data: rows.map(r => r.billed), backgroundColor: PALETTE[0] },
+                    { label: 'Collected', data: rows.map(r => r.collected), backgroundColor: PALETTE[1] }
+                ]
+            },
+            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    function renderStatusChart(rows) {
+        new Chart(document.getElementById('statusChart'), {
+            type: 'doughnut',
+            data: {
+                labels: rows.map(r => r.status),
+                datasets: [{ data: rows.map(r => r.count), backgroundColor: PALETTE }]
+            },
+            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    function renderGenderChart(rows) {
+        new Chart(document.getElementById('genderChart'), {
+            type: 'doughnut',
+            data: {
+                labels: rows.map(r => r.gender),
+                datasets: [{ data: rows.map(r => r.count), backgroundColor: PALETTE }]
+            },
+            options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    function renderUtilChart(rows) {
+        new Chart(document.getElementById('utilChart'), {
+            type: 'bar',
+            data: {
+                labels: rows.map(r => r.doctor_name),
+                datasets: [{ label: 'Appointments', data: rows.map(r => r.total_appointments), backgroundColor: PALETTE[4] }]
+            },
+            options: { responsive: true, indexAxis: 'y', plugins: { legend: { display: false } } }
+        });
+    }
+
+    function renderOutstanding(rows) {
+        const body = document.getElementById('outstandingBody');
+        if (!rows.length) { body.innerHTML = '<tr><td colspan="2">No outstanding balances</td></tr>'; return; }
+        body.innerHTML = rows.map(r => `
+            <tr><td>${r.patient_name}</td>
+                <td class="amount">₹${r.outstanding_balance.toLocaleString('en-IN')}</td></tr>`).join('');
+    }
+
+    function renderAudit(rows) {
+        const body = document.getElementById('auditBody');
+        if (!rows.length) { body.innerHTML = '<tr><td colspan="4">No activity yet</td></tr>'; return; }
+        body.innerHTML = rows.map(r => `
+            <tr><td>${r.changed_at}</td><td>${r.table_name}</td>
+                <td><span class="badge badge-${r.action.toLowerCase()}">${r.action}</span></td>
+                <td>${r.details}</td></tr>`).join('');
+    }
+</script>
+{% endblock %}

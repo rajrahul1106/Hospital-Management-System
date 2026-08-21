@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+
+{% block title %}Patients - Hospital Management System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Patient Records</h1>
+    <button class="btn btn-primary" onclick="openModal()">+ Add New Patient</button>
+</div>
+
+<div class="toolbar">
+    <input type="text" id="searchInput" class="search-box" placeholder="Search by name, phone or address..." onkeyup="filterTable()">
+</div>
+
+<div class="table-container">
+    <table class="data-table" id="patientsTable">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Age</th>
+                <th>Gender</th>
+                <th>Phone</th>
+                <th>Blood</th>
+                <th>Address</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="patientsTableBody">
+            <tr><td colspan="8" class="loading">Loading patients...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Add / Edit Patient Modal -->
+<div id="patientModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h2 id="modalTitle">Add New Patient</h2>
+        <form id="patientForm">
+            <input type="hidden" id="patientId">
+            <div class="form-group">
+                <label>First Name:</label>
+                <input type="text" id="first_name" required>
+            </div>
+            <div class="form-group">
+                <label>Last Name:</label>
+                <input type="text" id="last_name" required>
+            </div>
+            <div class="form-group">
+                <label>Age:</label>
+                <input type="number" id="age" min="0" max="150" required>
+            </div>
+            <div class="form-group">
+                <label>Gender:</label>
+                <select id="gender" required>
+                    <option value="">Select Gender</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Phone:</label>
+                <input type="text" id="phone" required>
+            </div>
+            <div class="form-group">
+                <label>Email (optional):</label>
+                <input type="email" id="email">
+            </div>
+            <div class="form-group">
+                <label>Blood Group (optional):</label>
+                <input type="text" id="blood_group" placeholder="e.g. O+">
+            </div>
+            <div class="form-group">
+                <label>Address:</label>
+                <textarea id="address" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary" id="submitBtn">Add Patient</button>
+        </form>
+    </div>
+</div>
+
+<div id="messageBox" class="message-box"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let patients = [];
+    const canDelete = {{ 'true' if session.role in ['admin', 'receptionist'] else 'false' }};
+
+    window.onload = loadPatients;
+
+    function loadPatients() {
+        fetch('/get_patients')
+            .then(r => r.json())
+            .then(res => {
+                const tbody = document.getElementById('patientsTableBody');
+                if (res.success && res.data.length) {
+                    patients = res.data;
+                    renderRows(patients);
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="8" class="no-data">No patients found</td></tr>';
+                }
+            })
+            .catch(() => {
+                document.getElementById('patientsTableBody').innerHTML =
+                    '<tr><td colspan="8" class="error">Error loading patients</td></tr>';
+            });
+    }
+
+    function renderRows(list) {
+        const tbody = document.getElementById('patientsTableBody');
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="8" class="no-data">No matches</td></tr>';
+            return;
+        }
+        tbody.innerHTML = list.map(p => `
+            <tr>
+                <td>${p.patient_id}</td>
+                <td>${p.name}</td>
+                <td>${p.age}</td>
+                <td>${p.gender}</td>
+                <td>${p.phone}</td>
+                <td>${p.blood_group || '-'}</td>
+                <td>${p.address}</td>
+                <td class="actions">
+                    <button class="btn-sm btn-edit" onclick='editPatient(${p.patient_id})'>Edit</button>
+                    ${canDelete ? `<button class="btn-sm btn-delete" onclick="deletePatient(${p.patient_id})">Delete</button>` : ''}
+                </td>
+            </tr>`).join('');
+    }
+
+    function filterTable() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        renderRows(patients.filter(p =>
+            (p.name + ' ' + p.phone + ' ' + p.address).toLowerCase().includes(q)));
+    }
+
+    function openModal() {
+        document.getElementById('patientForm').reset();
+        document.getElementById('patientId').value = '';
+        document.getElementById('modalTitle').textContent = 'Add New Patient';
+        document.getElementById('submitBtn').textContent = 'Add Patient';
+        document.getElementById('patientModal').style.display = 'block';
+    }
+
+    function editPatient(id) {
+        const p = patients.find(x => x.patient_id === id);
+        if (!p) return;
+        document.getElementById('patientId').value = p.patient_id;
+        document.getElementById('first_name').value = p.first_name;
+        document.getElementById('last_name').value = p.last_name;
+        document.getElementById('age').value = p.age;
+        document.getElementById('gender').value = p.gender;
+        document.getElementById('phone').value = p.phone;
+        document.getElementById('email').value = p.email || '';
+        document.getElementById('blood_group').value = p.blood_group || '';
+        document.getElementById('address').value = p.address;
+        document.getElementById('modalTitle').textContent = 'Edit Patient';
+        document.getElementById('submitBtn').textContent = 'Save Changes';
+        document.getElementById('patientModal').style.display = 'block';
+    }
+
+    function closeModal() {
+        document.getElementById('patientModal').style.display = 'none';
+    }
+
+    document.getElementById('patientForm').onsubmit = function(e) {
+        e.preventDefault();
+        const id = document.getElementById('patientId').value;
+        const payload = {
+            first_name: document.getElementById('first_name').value,
+            last_name: document.getElementById('last_name').value,
+            age: document.getElementById('age').value,
+            gender: document.getElementById('gender').value,
+            phone: document.getElementById('phone').value,
+            email: document.getElementById('email').value,
+            blood_group: document.getElementById('blood_group').value,
+            address: document.getElementById('address').value
+        };
+        const url = id ? '/update_patient' : '/add_patient';
+        if (id) payload.patient_id = parseInt(id);
+
+        fetch(url, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res.success) {
+                showMessage(id ? 'Patient updated' : 'Patient added', 'success');
+                closeModal();
+                loadPatients();
+            } else {
+                showMessage('Error: ' + res.error, 'error');
+            }
+        });
+    };
+
+    function deletePatient(id) {
+        if (!confirm('Delete this patient? This also removes their appointments.')) return;
+        fetch('/delete_patient', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({patient_id: id})
+        })
+        .then(r => r.json())
+        .then(res => {
+            showMessage(res.success ? 'Patient deleted' : 'Error: ' + res.error,
+                        res.success ? 'success' : 'error');
+            if (res.success) loadPatients();
+        });
+    }
+
+    function showMessage(msg, type) {
+        const box = document.getElementById('messageBox');
+        box.textContent = msg;
+        box.className = 'message-box ' + type;
+        box.style.display = 'block';
+        setTimeout(() => box.style.display = 'none', 3000);
+    }
+
+    window.onclick = function(e) {
+        if (e.target === document.getElementById('patientModal')) closeModal();
+    };
+</script>
+{% endblock %}

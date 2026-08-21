@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Hospital Management System{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="hero-content">
+        <h1>Welcome to Hospital Management System</h1>
+        <p>Manage patients, doctors, appointments and billing in one place</p>
+    </div>
+</div>
+
+{% if session.user_id %}
+<div class="features-section">
+    <h2>Quick Access</h2>
+    <div class="features-grid">
+        <div class="feature-card">
+            <div class="icon">👨‍⚕️</div>
+            <h3>Doctors</h3>
+            <p>Browse and manage medical staff</p>
+            <a href="{{ url_for('doctors') }}" class="btn btn-primary">View Doctors</a>
+        </div>
+        <div class="feature-card">
+            <div class="icon">🏥</div>
+            <h3>Patients</h3>
+            <p>Access patient records</p>
+            <a href="{{ url_for('patients') }}" class="btn btn-primary">View Patients</a>
+        </div>
+        <div class="feature-card">
+            <div class="icon">📅</div>
+            <h3>Book Appointment</h3>
+            <p>Schedule a visit</p>
+            <a href="{{ url_for('add_appointment_page') }}" class="btn btn-primary">Book Now</a>
+        </div>
+        <div class="feature-card">
+            <div class="icon">📋</div>
+            <h3>Appointments</h3>
+            <p>View the schedule</p>
+            <a href="{{ url_for('appointments') }}" class="btn btn-primary">View All</a>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="features-section">
+    <h2>Please log in to continue</h2>
+    <div style="text-align:center;">
+        <a href="{{ url_for('login') }}" class="btn btn-primary">Go to Login</a>
+    </div>
+</div>
+{% endif %}
+
+<div class="info-section">
+    <h2>About Our System</h2>
+    <div class="info-content">
+        <p>A role-based hospital management system for patients, doctors, appointments and billing. Receptionists register patients and book appointments, doctors record visits and diagnoses, and admins manage staff and view revenue reports.</p>
+        <ul>
+            <li>✅ Patient Management</li>
+            <li>✅ Doctor Scheduling</li>
+            <li>✅ Appointment Booking with double-booking prevention</li>
+            <li>✅ Visit Records with auto-generated bills</li>
+            <li>✅ Billing and Payment Tracking</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}

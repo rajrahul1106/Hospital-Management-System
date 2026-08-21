@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Billing - Hospital Management System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Billing</h1>
+</div>
+
+<div class="toolbar">
+    <input type="text" id="searchInput" class="search-box" placeholder="Search by patient or doctor..." onkeyup="filterTable()">
+</div>
+
+<div class="table-container">
+    <table class="data-table" id="billsTable">
+        <thead>
+            <tr>
+                <th>Bill #</th>
+                <th>Patient</th>
+                <th>Doctor</th>
+                <th>Consultation</th>
+                <th>Medicine</th>
+                <th>Other</th>
+                <th>Total</th>
+                <th>Date</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody id="billsTableBody">
+            <tr><td colspan="9" class="loading">Loading bills...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<p class="hint">Bills are generated automatically when a doctor completes a visit. Update the status dropdown to mark payments.</p>
+
+<div id="messageBox" class="message-box"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let bills = [];
+    window.onload = loadBills;
+
+    function loadBills() {
+        fetch('/get_bills')
+            .then(r => r.json())
+            .then(res => {
+                const tbody = document.getElementById('billsTableBody');
+                if (res.success && res.data.length) {
+                    bills = res.data;
+                    renderRows(bills);
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="9" class="no-data">No bills yet. Complete a visit to generate one.</td></tr>';
+                }
+            })
+            .catch(() => {
+                document.getElementById('billsTableBody').innerHTML =
+                    '<tr><td colspan="9" class="error">Error loading bills</td></tr>';
+            });
+    }
+
+    function money(n) { return '₹' + Number(n).toLocaleString('en-IN'); }
+
+    function renderRows(list) {
+        const tbody = document.getElementById('billsTableBody');
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="9" class="no-data">No matches</td></tr>';
+            return;
+        }
+        const opts = ['unpaid', 'partial', 'paid'];
+        tbody.innerHTML = list.map(b => `
+            <tr>
+                <td>${b.bill_id}</td>
+                <td>${b.patient_name}</td>
+                <td>${b.doctor_name}</td>
+                <td>${money(b.consultation_fee)}</td>
+                <td>${money(b.medicine_charges)}</td>
+                <td>${money(b.other_charges)}</td>
+                <td class="amount">${money(b.total)}</td>
+                <td>${b.bill_date}</td>
+                <td>
+                    <select class="status-select status-${b.status}" onchange="updateStatus(${b.bill_id}, this.value)">
+                        ${opts.map(o => `<option value="${o}" ${o === b.status ? 'selected' : ''}>${o}</option>`).join('')}
+                    </select>
+                </td>
+            </tr>`).join('');
+    }
+
+    function filterTable() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        renderRows(bills.filter(b =>
+            (b.patient_name + ' ' + b.doctor_name).toLowerCase().includes(q)));
+    }
+
+    function updateStatus(billId, status) {
+        fetch('/update_billing_status', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({bill_id: billId, status: status})
+        })
+        .then(r => r.json())
+        .then(res => {
+            showMessage(res.success ? 'Status updated' : res.error, res.success ? 'success' : 'error');
+            if (res.success) loadBills();
+        });
+    }
+
+    function showMessage(msg, type) {
+        const box = document.getElementById('messageBox');
+        box.textContent = msg;
+        box.className = 'message-box ' + type;
+        box.style.display = 'block';
+        setTimeout(() => box.style.display = 'none', 3000);
+    }
+</script>
+{% endblock %}

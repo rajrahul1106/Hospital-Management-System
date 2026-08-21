@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+
+{% block title %}Doctors - Hospital Management System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Medical Professionals</h1>
+    {% if session.role == 'admin' %}
+    <button class="btn btn-primary" onclick="openModal()">+ Add New Doctor</button>
+    {% endif %}
+</div>
+
+<div class="toolbar">
+    <input type="text" id="searchInput" class="search-box" placeholder="Search by name or specialization..." onkeyup="filterTable()">
+</div>
+
+<div class="table-container">
+    <table class="data-table" id="doctorsTable">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Specialization</th>
+                <th>Exp (yrs)</th>
+                <th>Phone</th>
+                <th>Fee</th>
+                <th>Available</th>
+                {% if session.role == 'admin' %}<th>Actions</th>{% endif %}
+            </tr>
+        </thead>
+        <tbody id="doctorsTableBody">
+            <tr><td colspan="8" class="loading">Loading doctors...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+{% if session.role == 'admin' %}
+<div id="doctorModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h2 id="modalTitle">Add New Doctor</h2>
+        <form id="doctorForm">
+            <input type="hidden" id="doctorId">
+            <div class="form-group">
+                <label>Name:</label>
+                <input type="text" id="full_name" required>
+            </div>
+            <div class="form-group">
+                <label>Specialization:</label>
+                <input type="text" id="specialization" placeholder="e.g. Cardiology" required>
+            </div>
+            <div class="form-group">
+                <label>Experience (years):</label>
+                <input type="number" id="experience" min="0" value="0">
+            </div>
+            <div class="form-group">
+                <label>Phone:</label>
+                <input type="text" id="phone" required>
+            </div>
+            <div class="form-group">
+                <label>Email (optional):</label>
+                <input type="email" id="email">
+            </div>
+            <div class="form-group">
+                <label>Consultation Fee (₹):</label>
+                <input type="number" id="consultation_fee" min="0" step="0.01" value="500">
+            </div>
+            <div class="form-group" id="availableGroup" style="display:none;">
+                <label>Available:</label>
+                <select id="available">
+                    <option value="true">Yes</option>
+                    <option value="false">No</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary" id="submitBtn">Add Doctor</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div id="messageBox" class="message-box"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let doctors = [];
+    const isAdmin = {{ 'true' if session.role == 'admin' else 'false' }};
+
+    window.onload = loadDoctors;
+
+    function loadDoctors() {
+        fetch('/get_doctors')
+            .then(r => r.json())
+            .then(res => {
+                const tbody = document.getElementById('doctorsTableBody');
+                if (res.success && res.data.length) {
+                    doctors = res.data;
+                    renderRows(doctors);
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="8" class="no-data">No doctors found</td></tr>';
+                }
+            })
+            .catch(() => {
+                document.getElementById('doctorsTableBody').innerHTML =
+                    '<tr><td colspan="8" class="error">Error loading doctors</td></tr>';
+            });
+    }
+
+    function renderRows(list) {
+        const tbody = document.getElementById('doctorsTableBody');
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="8" class="no-data">No matches</td></tr>';
+            return;
+        }
+        tbody.innerHTML = list.map(d => `
+            <tr>
+                <td>${d.doctor_id}</td>
+                <td>${d.full_name}</td>
+                <td>${d.specialization}</td>
+                <td>${d.experience}</td>
+                <td>${d.phone}</td>
+                <td class="amount">₹${Number(d.consultation_fee).toLocaleString('en-IN')}</td>
+                <td>${d.available ? 'Yes' : 'No'}</td>
+                ${isAdmin ? `<td class="actions">
+                    <button class="btn-sm btn-edit" onclick="editDoctor(${d.doctor_id})">Edit</button>
+                    <button class="btn-sm btn-delete" onclick="deleteDoctor(${d.doctor_id})">Delete</button>
+                </td>` : ''}
+            </tr>`).join('');
+    }
+
+    function filterTable() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        renderRows(doctors.filter(d =>
+            (d.full_name + ' ' + d.specialization).toLowerCase().includes(q)));
+    }
+
+    function openModal() {
+        document.getElementById('doctorForm').reset();
+        document.getElementById('doctorId').value = '';
+        document.getElementById('availableGroup').style.display = 'none';
+        document.getElementById('modalTitle').textContent = 'Add New Doctor';
+        document.getElementById('submitBtn').textContent = 'Add Doctor';
+        document.getElementById('doctorModal').style.display = 'block';
+    }
+
+    function editDoctor(id) {
+        const d = doctors.find(x => x.doctor_id === id);
+        if (!d) return;
+        document.getElementById('doctorId').value = d.doctor_id;
+        document.getElementById('full_name').value = d.full_name;
+        document.getElementById('specialization').value = d.specialization;
+        document.getElementById('experience').value = d.experience;
+        document.getElementById('phone').value = d.phone;
+        document.getElementById('email').value = d.email || '';
+        document.getElementById('consultation_fee').value = d.consultation_fee;
+        document.getElementById('available').value = d.available ? 'true' : 'false';
+        document.getElementById('availableGroup').style.display = 'block';
+        document.getElementById('modalTitle').textContent = 'Edit Doctor';
+        document.getElementById('submitBtn').textContent = 'Save Changes';
+        document.getElementById('doctorModal').style.display = 'block';
+    }
+
+    function closeModal() {
+        document.getElementById('doctorModal').style.display = 'none';
+    }
+
+    if (isAdmin) {
+        document.getElementById('doctorForm').onsubmit = function(e) {
+            e.preventDefault();
+            const id = document.getElementById('doctorId').value;
+            const payload = {
+                full_name: document.getElementById('full_name').value,
+                specialization: document.getElementById('specialization').value,
+                experience: document.getElementById('experience').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                consultation_fee: document.getElementById('consultation_fee').value
+            };
+            const url = id ? '/update_doctor' : '/add_doctor';
+            if (id) {
+                payload.doctor_id = parseInt(id);
+                payload.available = document.getElementById('available').value === 'true';
+            }
+            fetch(url, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (res.success) {
+                    showMessage(id ? 'Doctor updated' : 'Doctor added', 'success');
+                    closeModal();
+                    loadDoctors();
+                } else {
+                    showMessage('Error: ' + res.error, 'error');
+                }
+            });
+        };
+    }
+
+    function deleteDoctor(id) {
+        if (!confirm('Delete this doctor?')) return;
+        fetch('/delete_doctor', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({doctor_id: id})
+        })
+        .then(r => r.json())
+        .then(res => {
+            showMessage(res.success ? 'Doctor deleted' : res.error,
+                        res.success ? 'success' : 'error');
+            if (res.success) loadDoctors();
+        });
+    }
+
+    function showMessage(msg, type) {
+        const box = document.getElementById('messageBox');
+        box.textContent = msg;
+        box.className = 'message-box ' + type;
+        box.style.display = 'block';
+        setTimeout(() => box.style.display = 'none', 3000);
+    }
+
+    window.onclick = function(e) {
+        const m = document.getElementById('doctorModal');
+        if (m && e.target === m) closeModal();
+    };
+</script>
+{% endblock %}

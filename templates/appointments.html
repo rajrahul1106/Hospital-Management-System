@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block title %}Appointments - Hospital Management System{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Appointment Schedule</h1>
+    <a href="{{ url_for('add_appointment_page') }}" class="btn btn-primary">+ Book New Appointment</a>
+</div>
+
+<div class="toolbar">
+    <input type="text" id="searchInput" class="search-box" placeholder="Search by patient, doctor or status..." onkeyup="filterTable()">
+</div>
+
+<div class="table-container">
+    <table class="data-table" id="appointmentsTable">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Patient</th>
+                <th>Doctor</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="appointmentsTableBody">
+            <tr><td colspan="8" class="loading">Loading appointments...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Complete Visit Modal -->
+<div id="visitModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeVisitModal()">&times;</span>
+        <h2>Complete Visit</h2>
+        <p class="hint">Recording a visit marks the appointment completed and auto-generates a bill.</p>
+        <form id="visitForm">
+            <input type="hidden" id="visitApptId">
+            <div class="form-group">
+                <label>Diagnosis:</label>
+                <input type="text" id="diagnosis" placeholder="e.g. Viral fever">
+            </div>
+            <div class="form-group">
+                <label>Notes (optional):</label>
+                <textarea id="notes"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Record Visit &amp; Bill</button>
+        </form>
+    </div>
+</div>
+
+<div id="messageBox" class="message-box"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let appts = [];
+    window.onload = loadAppointments;
+
+    function loadAppointments() {
+        fetch('/get_appointments')
+            .then(r => r.json())
+            .then(res => {
+                const tbody = document.getElementById('appointmentsTableBody');
+                if (res.success && res.data.length) {
+                    appts = res.data;
+                    renderRows(appts);
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="8" class="no-data">No appointments found</td></tr>';
+                }
+            })
+            .catch(() => {
+                document.getElementById('appointmentsTableBody').innerHTML =
+                    '<tr><td colspan="8" class="error">Error loading appointments</td></tr>';
+            });
+    }
+
+    function renderRows(list) {
+        const tbody = document.getElementById('appointmentsTableBody');
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="8" class="no-data">No matches</td></tr>';
+            return;
+        }
+        tbody.innerHTML = list.map(a => {
+            const done = a.status === 'completed' || a.status === 'cancelled';
+            const actions = done ? '<span class="hint">-</span>' : `
+                ${a.status === 'scheduled' ? `<button class="btn-sm btn-info" onclick="setStatus(${a.appointment_id}, 'checked_in')">Check-in</button>` : ''}
+                <button class="btn-sm btn-success" onclick="openVisit(${a.appointment_id})">Complete</button>
+                <button class="btn-sm btn-delete" onclick="setStatus(${a.appointment_id}, 'cancelled')">Cancel</button>`;
+            return `
+            <tr>
+                <td>${a.appointment_id}</td>
+                <td>${a.patient_name}</td>
+                <td>${a.doctor_name}</td>
+                <td>${a.date}</td>
+                <td>${a.time}</td>
+                <td>${a.reason}</td>
+                <td><span class="status-badge status-${a.status}">${a.status.replace('_', ' ')}</span></td>
+                <td class="actions">${actions}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    function filterTable() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        renderRows(appts.filter(a =>
+            (a.patient_name + ' ' + a.doctor_name + ' ' + a.status).toLowerCase().includes(q)));
+    }
+
+    function setStatus(id, status) {
+        if (status === 'cancelled' && !confirm('Cancel this appointment?')) return;
+        fetch('/update_appointment_status', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({appointment_id: id, status: status})
+        })
+        .then(r => r.json())
+        .then(res => {
+            showMessage(res.success ? res.message : res.error, res.success ? 'success' : 'error');
+            if (res.success) loadAppointments();
+        });
+    }
+
+    function openVisit(id) {
+        document.getElementById('visitForm').reset();
+        document.getElementById('visitApptId').value = id;
+        document.getElementById('visitModal').style.display = 'block';
+    }
+
+    function closeVisitModal() {
+        document.getElementById('visitModal').style.display = 'none';
+    }
+
+    document.getElementById('visitForm').onsubmit = function(e) {
+        e.preventDefault();
+        fetch('/complete_visit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                appointment_id: parseInt(document.getElementById('visitApptId').value),
+                diagnosis: document.getElementById('diagnosis').value,
+                notes: document.getElementById('notes').value
+            })
+        })
+        .then(r => r.json())
+        .then(res => {
+            showMessage(res.success ? res.message : res.error, res.success ? 'success' : 'error');
+            if (res.success) { closeVisitModal(); loadAppointments(); }
+        });
+    };
+
+    function showMessage(msg, type) {
+        const box = document.getElementById('messageBox');
+        box.textContent = msg;
+        box.className = 'message-box ' + type;
+        box.style.display = 'block';
+        setTimeout(() => box.style.display = 'none', 3000);
+    }
+
+    window.onclick = function(e) {
+        if (e.target === document.getElementById('visitModal')) closeVisitModal();
+    };
+</script>
+{% endblock %}
