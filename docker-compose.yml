@@ -1,0 +1,41 @@
+# One command to run the whole stack:  docker compose up --build
+#
+# The db service loads schema.sql on first boot (MySQL runs any .sql in
+# /docker-entrypoint-initdb.d), so the database is created, seeded, and
+# ready before the web service starts. No manual init_db.py needed here.
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: hmsroot
+      MYSQL_DATABASE: hms
+    ports:
+      - "3307:3306"          # host 3307 -> container 3306 (avoids clashing with a local MySQL)
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-phmsroot"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: hmsroot
+      DB_NAME: hms
+      SECRET_KEY: change-me-in-production
+      FLASK_DEBUG: "False"
+      PORT: 5002
+    ports:
+      - "5002:5002"
+
+volumes:
+  db_data:
