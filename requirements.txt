@@ -1,0 +1,7 @@
+# Runtime dependencies. Version ranges (not hard pins) so installing this
+# project never downgrades packages in a shared environment.
+Flask>=3.0
+mysql-connector-python>=9.0
+Werkzeug>=3.0
+python-dotenv>=1.0
+gunicorn>=21.2
